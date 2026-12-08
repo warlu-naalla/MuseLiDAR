@@ -1,7 +1,755 @@
-<html>
-  <head>
-  </head>
-  <body>
-    <h1>MuseLiDAR: Unified 3D Contrastive & 2D-to-3D Distillation for nuScenes LiDAR Segmentation</h1>
-  </body>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="description" content="MuseLiDAR: label-efficient 3D LiDAR semantic segmentation via 2D-to-3D cross-modal distillation with SAM 3 masks, frustum trust weighting and region contrast. Trained with cameras, deployed on LiDAR alone.">
+  <meta name="keywords" content="LiDAR, semantic segmentation, cross-modal distillation, nuScenes, DINOv2, SAM 3, WaffleIron, self-supervised learning, label efficiency">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta property="og:title" content="MuseLiDAR: Label-Efficient 3D LiDAR Semantic Segmentation via 2D-to-3D Cross-Modal Distillation">
+  <meta property="og:description" content="Train with cameras, deploy with LiDAR alone. 62.5 to 64.4 mIoU frozen linear probe on nuScenes-lidarseg vs. 30.3 for 3D-only self-supervision.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="static/images/teaser_poster.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>MuseLiDAR: Label-Efficient 3D LiDAR Semantic Segmentation via 2D-to-3D Distillation</title>
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/bulma-carousel.min.css">
+  <link rel="stylesheet" href="./static/css/bulma-slider.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+  <link rel="icon" href="./static/images/favicon.svg">
+
+  <script src="./static/js/jquery.min.js"></script>
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+  <script src="./static/js/bulma-carousel.min.js"></script>
+  <script src="./static/js/bulma-slider.min.js"></script>
+  <script>
+    window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, svg: { fontCache: 'global' } };
+  </script>
+  <script defer src="./static/js/tex-svg.js"></script>
+  <script defer src="./static/js/index.js"></script>
+</head>
+<body>
+
+<nav class="navbar" role="navigation" aria-label="main navigation">
+  <div class="navbar-brand">
+    <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false">
+      <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+    </a>
+  </div>
+  <div class="navbar-menu">
+    <div class="navbar-start" style="flex-grow: 1; justify-content: center;">
+      <a class="navbar-item" href="https://github.com/Shashi1024/MuseLiDAR" title="Code repository">
+        <span class="icon"><i class="fas fa-home"></i></span>
+      </a>
+      <a class="navbar-item" href="#method">Method</a>
+      <a class="navbar-item" href="#results">Results</a>
+      <a class="navbar-item" href="#limitations">Limitations</a>
+      <a class="navbar-item" href="#BibTeX">BibTeX</a>
+      <div class="navbar-item has-dropdown is-hoverable">
+        <a class="navbar-link">More</a>
+        <div class="navbar-dropdown">
+          <a class="navbar-item" href="https://github.com/Shashi1024/MuseLiDAR">WaffleIron code &amp; configs</a>
+          <a class="navbar-item" href="https://github.com/Eureka200oK/MR-Project">Sparse-conv baselines (MR-Project)</a>
+          <a class="navbar-item" href="https://wandb.ai/shashi-org1-iiith/MuseLiDAR">Weights &amp; Biases runs</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ================= HERO ================= -->
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-1 publication-title">
+            <span>MuseLiDAR</span>:<br>
+            Label-Efficient 3D LiDAR Semantic Segmentation via 2D-to-3D Cross-Modal Distillation
+          </h1>
+          <div class="is-size-5 publication-authors">
+            <span class="author-block">G S Shashi Samanvith Reddy</span>,
+            <span class="author-block">Venkateshwarlu Naalla</span>,
+            <span class="author-block">Rahul Singhal</span>
+          </div>
+          <div class="is-size-5 publication-authors">
+            <span class="author-block">International Institute of Information Technology, Hyderabad</span>
+          </div>
+          <div class="is-size-6 publication-authors" style="color:#666;">December 2026</div>
+
+          <div class="column has-text-centered">
+            <div class="publication-links">
+              <span class="link-block">
+                <a href="static/files/MuseLiDAR_report.pdf" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-file-pdf"></i></span><span>Report</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="static/files/MuseLiDAR_slides.pptx" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-file-powerpoint"></i></span><span>Slides</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="https://github.com/Shashi1024/MuseLiDAR" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fab fa-github"></i></span><span>Code</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="https://github.com/Eureka200oK/MR-Project" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fab fa-github"></i></span><span>Sparse-conv baselines</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="https://wandb.ai/shashi-org1-iiith/MuseLiDAR" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-chart-line"></i></span><span>W&amp;B Logs</span>
+                </a>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TEASER ================= -->
+<section class="hero teaser">
+  <div class="container is-max-desktop">
+    <div class="hero-body">
+      <video id="teaser" autoplay muted loop playsinline poster="static/images/teaser_poster.jpg" height="100%">
+        <source src="./static/videos/teaser.mp4" type="video/mp4">
+      </video>
+      <h2 class="subtitle has-text-centered" style="margin-top:1.2rem;">
+        <span>MuseLiDAR</span> pretrains a LiDAR-only network from frozen camera foundation models,
+        using sharper SAM&nbsp;3 regions and depth-aware trust weights. At test time, <b>no camera is needed</b>.
+      </h2>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CAROUSEL: trust weight diagnostics ================= -->
+<section class="hero is-light is-small" id="diagnostics">
+  <div class="hero-body">
+    <div class="container">
+      <h2 class="title is-4 has-text-centered section-title-font" style="margin-bottom:1.2rem;">Inside the mask- and bleed-aware weighting (one real nuScenes frame)</h2>
+      <div id="trust-carousel" class="carousel results-carousel">
+        <div class="item">
+          <img src="static/images/w_regions.jpg" alt="Cached SAM 3 plus SLIC regions on a street frame" loading="lazy">
+          <p><b>1. Regions.</b> Cached SAM&nbsp;3 + SLIC regions (G&nbsp;=&nbsp;133). Objects follow their true outlines; SLIC only fills sky and background gaps.</p>
+        </div>
+        <div class="item">
+          <img src="static/images/w_edge.jpg" alt="Euclidean distance to the nearest mask boundary" loading="lazy">
+          <p><b>2. Edge distance.</b> Distance <i>d</i><sub>edge</sub> to the nearest mask border (σ<sub>e</sub>&nbsp;=&nbsp;4&nbsp;px). Points close to a border are down-weighted.</p>
+        </div>
+        <div class="item">
+          <img src="static/images/w_conf.jpg" alt="LiDAR points projected into the image, colored by trust weight" loading="lazy">
+          <p><b>3. Point trust.</b> Projected LiDAR points colored by weight <i>w</i><sub>i</sub> ∈ [0,&nbsp;1]. Red points are occluded or near edges (mean&nbsp;0.265).</p>
+        </div>
+        <div class="item">
+          <img src="static/images/w_decay.jpg" alt="Weight decay against depth overshoot" loading="lazy">
+          <p><b>4. Bleed suppression.</b> Weight falls to ≈0 once a point is more than ~0.6&nbsp;m behind the local foreground surface (σ<sub>z</sub>&nbsp;=&nbsp;0.6&nbsp;m).</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ABSTRACT ================= -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            Dense 3D semantic annotation of automotive LiDAR scans is costly and leaves rare road categories severely underrepresented.
+            Cross-modal distillation addresses this by projecting synchronized camera images into 3D space during training, so a LiDAR-only network
+            learns visual semantics from frozen image encoders while operating strictly on LiDAR at deployment.
+            We evaluate linear probing and downstream semantic segmentation across 1%, 10%, and 100% labeled scans against both random initialization and
+            point-cloud-only self-supervision on 16-class nuScenes-lidarseg.
+            Across released sparse-convolution checkpoints (SR-UNet SLidR and MinkUNet34 BEVContrast) and a controlled 15-epoch WaffleIron-48-256
+            (6.84M parameters) benchmark, distilling frozen DINOv2 ViT-B/14 representations produces its largest improvements exactly where labels are scarcest
+            or the backbone is frozen: on WaffleIron-48-256, linear probing improves from 11.94% (random init) and 30.30% (3D BEVContrast) to <b>62.54%</b> (ScaLR),
+            and 1% fine-tuning jumps from 30.00% and 30.98% to <b>45.36%</b>.
+          </p>
+          <p>
+            We also examine an extension, <b>MuseLiDAR</b>, that combines offline SAM&nbsp;3 category-prompted masks, depth/border trust weighting, and region InfoNCE.
+            It lifts frozen linear probing further to <b>64.40%</b> (+1.86 pts over ScaLR) and converges cleanly under a matched 20-epoch 100% schedule (75.71%),
+            alongside a transparent discussion of weak prompt supervision, early validation selection, and remaining single-factor controls.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <div class="stat-grid">
+          <div class="stat"><div class="n">64.4</div><div class="t">mIoU, frozen linear probe, MuseLiDAR (3D-only SSL: 30.3)</div></div>
+          <div class="stat"><div class="n">+16.2</div><div class="t">mIoU over random init with just 1% labels (283 scans)</div></div>
+          <div class="stat"><div class="n">0</div><div class="t">cameras needed at test time. LiDAR-only, 6.84M weights</div></div>
+          <div class="stat"><div class="n">144,654</div><div class="t">images with cached SAM&nbsp;3 + SLIC masks (4.44&nbsp;GiB)</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ================= INTRODUCTION ================= -->
+<section class="section" id="introduction" style="padding-top:0;">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">Introduction</h2>
+        <div class="content has-text-justified">
+          <p>
+            LiDAR semantic segmentation assigns a class label to every point in a 3D sweep. Producing those labels is expensive: the 16 categories of
+            nuScenes-lidarseg [<a href="#refs">1</a>] must be annotated point by point, and the rarest road users (pedestrians, traffic cones, bicycles and motorcycles)
+            contribute the fewest points, so they are the hardest to learn from few labels.
+          </p>
+          <p>
+            Self-supervised pretraining reduces this annotation cost in two ways. <i>3D-only</i> methods learn geometric invariance directly from unlabeled point clouds
+            [<a href="#refs">4</a>, <a href="#refs">5</a>]. <i>Cross-modal</i> methods instead distill a frozen 2D vision encoder into the 3D network through calibrated
+            camera–LiDAR extrinsics [<a href="#refs">2</a>, <a href="#refs">3</a>, <a href="#refs">7</a>]. After pretraining the 2D branch is removed, so the network runs on
+            LiDAR alone at test time. Camera-free inference removes the dependence on lighting or visual glare, although heavy rain or fog can still attenuate LiDAR returns
+            and needs a dedicated adverse-weather evaluation.
+          </p>
+          <p>
+            This project asks how much 2D-to-3D distillation improves over both random initialization and 3D-only pretraining under frozen linear probing and
+            fine-tuning with 1%, 10% and 100% of the labeled scans. We first evaluate released checkpoints on sparse-convolution backbones (SR-UNet and MinkUNet34),
+            then train a controlled 15-epoch benchmark on WaffleIron-48-256 [<a href="#refs">6</a>] with identical data splits.
+          </p>
+          <p>
+            Motivated by two failure modes of existing distillation, we also test a combined extension, <b>MuseLiDAR</b>. Appearance-only SLIC superpixels bleed across
+            object boundaries, and camera–LiDAR parallax makes background points project inside foreground masks. MuseLiDAR pre-caches SAM&nbsp;3 [<a href="#refs">8</a>] object
+            masks for 144,654 training images, down-weights uncertain boundary and background-bleed projections, and adds a region contrastive term.
+          </p>
+          <p><b>Contributions.</b></p>
+          <ul>
+            <li>A label-efficiency study of 2D-to-3D distillation against random initialization and 3D-only SSL, on released sparse-convolution checkpoints and on a controlled WaffleIron-48-256 benchmark with locked, hash-verified splits.</li>
+            <li>MuseLiDAR: offline SAM&nbsp;3 + SLIC regions, depth- and border-aware point trust weights, and a region InfoNCE loss that reduces exactly to ScaLR when the weights are 1 and λ is 0.</li>
+            <li>Results showing the largest gains where labels are scarcest or the backbone is frozen, with per-class analysis and an explicit list of caveats and missing single-factor controls.</li>
+          </ul>
+          <div class="stage s1">
+          <h4>Stage 1 · Unlabeled 2D→3D pretraining · 600 scenes · 15 epochs · 0 labels</h4>
+          <div class="flow">
+            <div class="node"><b>LiDAR + 6 cameras</b><span>20k points per scan, 448×798 images</span></div>
+            <div class="arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="node"><b>SE(3) + pinhole projection</b><span>LiDAR → ego → world → camera → (u, v)</span></div>
+            <div class="arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="node"><b>Frozen DINOv2 ViT-B/14 teacher</b><span>768-d feature grid, SAM&nbsp;3 regions, bleed filter</span></div>
+            <div class="arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="node"><b>WaffleIron-48-256 + head</b><span>256→768 projection, weighted distillation loss</span></div>
+          </div>
+        </div>
+        <div class="stage s2">
+          <h4>Stage 2 · Downstream and test-time deployment · 0 cameras</h4>
+          <div class="flow">
+            <div class="node drop"><b>Dropped</b><span>cameras, teacher and projection head</span></div>
+            <div class="arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="node"><b>Keep pretrained backbone</b><span>6.84M weights only</span></div>
+            <div class="arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="node"><b>16-class head</b><span>cross-entropy + Lovász-Softmax</span></div>
+            <div class="arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="node"><b>LiDAR-only inference</b><span>linear probe · 1% · 10% · 100% fine-tuning</span></div>
+          </div>
+        </div>
+        <p class="is-size-7" style="color:#6a707a;">
+          Camera-free inference removes the dependence on lighting or visual glare. Heavy rain or fog can still attenuate LiDAR returns directly and needs a dedicated adverse-weather evaluation.
+        </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RELATED WORK ================= -->
+<section class="section" id="related" style="padding-top:0;">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">Related work</h2>
+        <div class="content has-text-justified">
+          <p>
+            <b>3D-only self-supervision.</b> Geometric methods learn directly from unlabeled LiDAR sweeps without camera inputs. BEVContrast [<a href="#refs">4</a>] contrasts
+            bird's-eye-view pillar features across augmented point-cloud views, while ALSO [<a href="#refs">5</a>] learns through surface occupancy reconstruction.
+            Both give point-cloud-only controls that measure the incremental benefit of a 2D semantic teacher.
+          </p>
+          <p>
+            <b>Image-to-LiDAR distillation.</b> SLidR [<a href="#refs">2</a>] projects LiDAR points into the surround-view cameras, partitions each image into SLIC superpixels [<a href="#refs">9</a>],
+            and optimizes an InfoNCE loss between pooled 3D superpoints and frozen MoCo-v2 ResNet-50 features. ScaLR [<a href="#refs">3</a>] scales this idea to stronger frozen
+            backbones such as DINOv2 [<a href="#refs">7</a>], using direct point-to-pixel feature alignment and lightweight architectures including WaffleIron.
+            Downstream segmentation in these pipelines commonly combines weighted cross-entropy with Lovász-Softmax [<a href="#refs">10</a>].
+            MuseLiDAR keeps the ScaLR objective as its core and changes which image regions and which projected points are trusted.
+          </p>
+          <p>
+            <b>3D segmentation backbones.</b> Voxel-based sparse convolutions in MinkowskiEngine [<a href="#refs">11</a>] (SR-UNet, 37.8M parameters) and TorchSparse [<a href="#refs">12</a>] (MinkUNet34)
+            reach high accuracy at larger parameter budgets. WaffleIron [<a href="#refs">6</a>] alternates point MLPs with 2D BEV convolutions and needs only 6.84M parameters.
+            We keep both families: released weights on sparse convolutions, and controlled from-scratch pretraining on WaffleIron-48-256.
+          </p>
+          <p>
+            <b>Foundation-model masks for distillation.</b> SAM&nbsp;3 [<a href="#refs">8</a>] segments images from concept prompts. We use it offline, with 13 driving prompts, to replace purely
+            appearance-based superpixels with object-aligned regions, which sidesteps running a large segmenter alongside 3D training.
+          </p>
+          <p>
+            <b>Datasets.</b> All experiments use nuScenes [<a href="#refs">1</a>] to keep sensors and class definitions consistent. SemanticKITTI [<a href="#refs">13</a>] and the Waymo Open Dataset [<a href="#refs">14</a>] are natural next targets for cross-dataset evaluation.
+          </p>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+<!-- ================= METHOD ================= -->
+<section class="section" id="method" style="padding-top:0;">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">Method</h2>
+
+        <h3 class="title is-5">Sharper regions: SAM 3 masks instead of SLIC-only superpixels</h3>
+        <div class="content has-text-justified">
+          <p>
+            Appearance-only SLIC superpixels often split object boundaries across background regions. We prompt <b>SAM&nbsp;3</b> with 13 nuScenes driving concepts
+            (car, truck, bus, pedestrian, motorcycle, bicycle, traffic cone, barrier, road, sidewalk, terrain, building, vegetation; score threshold 0.35)
+            and let SLIC fill the remaining sky and background gaps. Masks are generated offline for all 144,654 training images (24,109 scans × 6 cameras),
+            covering 80.4% of image pixels with SAM before SLIC fills the rest. Drag the handle to compare.
+          </p>
+        </div>
+
+        <div class="compare" id="cmp-regions" style="max-width:820px;">
+          <img class="cmp-base" src="static/images/sam_1.jpg" alt="SAM 3 plus SLIC regions" width="795" height="434">
+          <div class="cmp-top"><img src="static/images/slic_1.jpg" alt="SLIC-150 superpixels" width="795" height="434"></div>
+          <input type="range" min="0" max="100" step="0.1" value="50" aria-label="Compare SLIC superpixels with SAM 3 masks">
+          <div class="cmp-handle"></div>
+          <span class="tag l">SLIC-150 (ScaLR)</span><span class="tag r">SAM 3 + SLIC (MuseLiDAR)</span>
+        </div>
+        <div class="compare-tabs" data-compare-tabs="cmp-regions">
+          <button data-before="static/images/slic_0.jpg" data-after="static/images/sam_0.jpg">Frame 0</button>
+          <button class="on" data-before="static/images/slic_1.jpg" data-after="static/images/sam_1.jpg">Frame 10</button>
+          <button data-before="static/images/slic_2.jpg" data-after="static/images/sam_2.jpg">Frame 25</button>
+        </div>
+        <p class="is-size-7 has-text-centered" style="margin-top:.6rem;color:#6a707a;">Cached regions for three frames of scene-0001.</p>
+
+        <h3 class="title is-5" style="margin-top:2.4rem;">Frustum trust weights and region contrast</h3>
+        <div class="content has-text-justified">
+          <p>
+            LIDAR_TOP and the perimeter cameras sit at different mounts, so background points hidden from a camera can still project inside a foreground mask
+            (<i>parallax bleed</i>). Each projected point <i>i</i> therefore gets a weight that combines depth consistency with distance to the mask border:
+          </p>
+        </div>
+        <div class="eq-box has-text-centered">
+          \[
+            \begin{aligned}
+            w_i^{\text{depth}}&=\exp\!\Big(-\tfrac{\max(0,\,z_i-z_{\text{local},i})^2}{2\sigma_z^2}\Big),\qquad
+            w_i^{\text{edge}}=1-\exp\!\Big(-\tfrac{d_{\text{edge}}(i)^2}{2\sigma_e^2}\Big),\\[4pt]
+            w_i&=\operatorname{clip}\big(w_i^{\text{depth}}\cdot w_i^{\text{edge}},\,0,\,1\big)
+            \end{aligned}
+          \]
+        </div>
+        <div class="content has-text-justified">
+          <p>
+            Here <i>z</i><sub>local,i</sub> is the 15th-percentile depth inside an 8&nbsp;px mask window, σ<sub>z</sub>&nbsp;=&nbsp;0.6&nbsp;m and σ<sub>e</sub>&nbsp;=&nbsp;4.0&nbsp;px.
+            The training loss pairs weighted DINOv2 point-cosine distillation with a temperature-scaled region InfoNCE term over pooled SAM&nbsp;3 + SLIC segments (τ&nbsp;=&nbsp;0.07, λ<sub>reg</sub>&nbsp;=&nbsp;0.1):
+          </p>
+        </div>
+        <div class="eq-box has-text-centered">
+          \[
+            \mathcal{L}_{\text{MuseLiDAR}}
+            =\frac{\sum_i w_i\big(1-\langle \hat f^{3D}_i,\hat f^{2D}_i\rangle\big)}{\sum_i w_i}
+            +\lambda_{\text{reg}}\,\mathcal{L}^{\text{region}}_{\text{InfoNCE}}(\tau)
+          \]
+        </div>
+        <div class="callout">
+          Setting <i>w</i><sub>i</sub>&nbsp;≡&nbsp;1 and λ<sub>reg</sub>&nbsp;=&nbsp;0 recovers <b>ScaLR exactly</b>; a GPU unit test confirmed zero loss and gradient difference.
+          A synthetic background ray behind a 7.988&nbsp;m foreground surface receives weight 0.00, versus ≥&nbsp;0.9655 on foreground interior points.
+          The SSL loss is dropped before test time.
+        </div>
+
+        <figure class="fig bordered">
+          <img src="static/images/architecture.jpg" alt="WaffleIron-48-256 architecture with SSL projection head and 16-class head" loading="lazy">
+          <figcaption><b>Figure 1. Shared backbone.</b> Every Track&nbsp;B contender uses WaffleIron-48-256 (6,839,844 parameters): 5-D input with 16 nearest neighbours,
+            point embedding, 48 blocks alternating 2D SpatialMix on the XY, XZ and YZ planes with ChannelMix, then either the SSL projection head (256→768, pretraining only)
+            or the 16-class head (4,112 parameters).</figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SETUP ================= -->
+<section class="section" style="padding-top:0;">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">Experimental setup</h2>
+        <div class="content has-text-justified">
+          <p>
+            All runs train and validate on nuScenes v1.0-trainval with 16-class lidarseg annotations (34,149 keyframes, 32-beam LiDAR, 6 RGB cameras at 900×1600).
+            Scene lists are locked with SHA-256 hashes checked at startup, and every table uses the same official 150-scene validation set (6,019 scans).
+          </p>
+        </div>
+        <div class="columns is-vcentered">
+          <div class="column is-7">
+            <figure class="fig" style="margin:0;">
+              <img src="static/images/dataset.jpg" alt="Two camera frames beside a bird's-eye view of a LiDAR sweep colored by class" loading="lazy">
+            </figure>
+          </div>
+          <div class="column is-5">
+            <figure class="fig bordered" style="margin:0;">
+              <img src="static/images/sensor_rig.jpg" alt="nuScenes sensor layout" loading="lazy">
+            </figure>
+          </div>
+        </div>
+        <p class="is-size-7" style="color:#6a707a;margin-top:.4rem;">Left: synchronized cameras and a class-colored BEV of one LiDAR sweep. Right: the nuScenes sensor rig (roof LiDAR, six cameras, radars, IMU).</p>
+
+        <div class="table-scroll" style="margin-top:1.4rem;">
+          <table class="paper-table">
+            <caption><b>Locked split protocol.</b></caption>
+            <thead><tr><th>Split</th><th>Scenes</th><th>Scans</th></tr></thead>
+            <tbody>
+              <tr><td>Pretraining (unlabeled)</td><td>600</td><td>24,109</td></td></tr>
+              <tr><td>1% labeled</td><td>7</td><td>283</td></tr>
+              <tr><td>10% labeled</td><td>70</td><td>2,817</td></tr>
+              <tr><td>100% labeled / linear probe</td><td>700</td><td>28,130</td></tr>
+              <tr><td>Validation (official)</td><td>150</td><td>6,019</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="content has-text-justified" style="margin-top:1.4rem;">
+          <p>
+            <b>Track A</b> evaluates released sparse-convolution checkpoints (SR-UNet with SLidR, MinkUNet34 with BEVContrast).
+            <b>Track B</b> trains everything from scratch on one backbone, WaffleIron-48-256, under identical data, batch size 4 (4-GPU DDP, FP16),
+            15-epoch pretraining, and 45-epoch (1%, 10%) or 20-epoch (100%) fine-tuning with weighted cross-entropy + Lovász-Softmax.
+            Linear probing freezes all 6,835,732 backbone parameters and trains only the 4,112-parameter head for 20 epochs.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RESULTS ================= -->
+<section class="section" id="results" style="padding-top:0;">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">Results</h2>
+
+        <h3 class="title is-5">Label efficiency: drag the slider</h3>
+        <div class="content has-text-justified">
+          <p>
+            2D-to-3D distillation helps most where supervision is scarcest. Move the slider from the frozen linear probe to full fine-tuning
+            to see how the gap to random initialization and to 3D-only pretraining shrinks as labels grow.
+          </p>
+        </div>
+
+        <div class="explorer">
+          <div class="ex-title" id="ex-title">Frozen backbone, linear head, 100% labels (20 epochs)</div>
+          <div class="ex-sub">WaffleIron-48-256 on nuScenes val · best-validation mIoU (%) · 15-epoch pretraining</div>
+          <div id="ex-bars"></div>
+          <div class="slider-wrap">
+            <input id="ex-slider" class="slider is-fullwidth is-large is-circle is-info" step="1" min="0" max="3" value="0" type="range" aria-label="Choose evaluation protocol">
+            <div class="stops"></div>
+          </div>
+          <div class="gain" id="ex-gain"></div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat"><div class="n">62.5 → 64.4</div><div class="t">Frozen linear probe: ScaLR → MuseLiDAR, vs. 11.9 random and 30.3 BEVContrast</div></div>
+          <div class="stat"><div class="n">45.4 / 46.2</div><div class="t">1% fine-tuning (283 scans): ScaLR / MuseLiDAR vs. 30.0 random</div></div>
+          <div class="stat"><div class="n">75.7</div><div class="t">100% fine-tuning, MuseLiDAR, within the matched 20-epoch budget</div></div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="paper-table">
+            <caption><b>Table 1. Controlled WaffleIron-48-256 (6.84M parameters) benchmark on nuScenes val.</b> Best-val mIoU % (final-epoch mIoU %). Every run uses effective batch size 4.</caption>
+            <thead><tr><th>Pretraining (15 ep)</th><th>Linear probe (20 ep)</th><th>1% FT (45 ep)</th><th>10% FT (45 ep)</th><th>100% FT (20 ep)</th></tr></thead>
+            <tbody>
+              <tr><td>Random init</td><td>11.94 <small>(11.84)</small></td><td>30.00 <small>(28.61)</small></td><td>57.43 <small>(57.43)</small></td><td>74.16 <small>(74.16)</small></td></tr>
+              <tr><td>BEVContrast (3D)</td><td>30.30 <small>(30.30)</small></td><td>30.98 <small>(29.94)</small></td><td>57.08 <small>(57.08)</small></td><td>74.46 <small>(74.46)</small></td></tr>
+              <tr><td>ScaLR (DINOv2)</td><td>62.54 <small>(62.51)</small></td><td>45.36 <small>(44.51)</small></td><td>61.14 <small>(60.76)</small></td><td>73.95 <small>(73.95)</small></td></tr>
+              <tr class="ours"><td><b>MuseLiDAR (SAM 3)</b></td><td class="best">64.40 <small>(64.34)</small></td><td class="best">46.15 <small>(44.23)</small></td><td class="best">61.95 <small>(61.95)</small></td><td class="best">75.71 <small>(75.71)</small></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <figure class="fig bordered">
+          <img src="static/images/label_efficiency.jpg" alt="Label efficiency curve at 1, 10 and 100 percent labels" loading="lazy" style="max-width:760px;">
+          <figcaption><b>Figure 2. Label-efficiency curve.</b> mIoU at 1% (283 scans), 10% (2,817 scans) and 100% (28,130 scans) labeled scans.
+            The sharpest gain is at 1%: ScaLR +15.36 and MuseLiDAR +16.15 points over random init. At 10% the gain is +3.71 to +4.52, and at 100% all tracks land between 73.95% and 75.71%.</figcaption>
+        </figure>
+        <figure class="fig bordered">
+          <img src="static/images/gain_over_random.jpg" alt="Gain over random initialization per protocol" loading="lazy" style="max-width:640px;">
+          <figcaption><b>Figure 3. Gain over random initialization</b> within the unified WaffleIron-48-256 protocol.</figcaption>
+        </figure>
+
+        <div class="callout warn">
+          <b>Read the 1% numbers with care.</b> All 1% runs overfit the 7 training scenes after epoch 5 (ScaLR ends at 44.51%, MuseLiDAR at 44.23% by epoch 45).
+          The 0.79-point peak-validation edge of MuseLiDAR over ScaLR (and −0.28 at the final epoch) is within single-seed variance.
+          The large gaps to random init and 3D-only SSL are far outside it.
+        </div>
+
+        <!-- ---- training dynamics ---- -->
+        <h3 class="title is-5" style="margin-top:2.4rem;">Training dynamics</h3>
+        <div class="content has-text-justified">
+          <p>
+            All three pretraining runs converge smoothly. MuseLiDAR's weighted point loss (0.4336 → 0.2455) tracks the unweighted ScaLR loss (0.4325 → 0.2375) closely,
+            while the region loss drops monotonically (3.8224 → 1.9012). At 100% labels, random init is still climbing steeply at epoch 20, ScaLR plateaus earlier, and MuseLiDAR converges highest within the parity horizon.
+          </p>
+        </div>
+        <div class="columns">
+          <div class="column is-6">
+            <figure class="fig bordered" style="margin:0;"><img src="static/images/loss_ssl.jpg" alt="15-epoch SSL pretraining loss" loading="lazy"></figure>
+          </div>
+          <div class="column is-6">
+            <figure class="fig bordered" style="margin:0;"><img src="static/images/loss_align.jpg" alt="Feature alignment and region loss" loading="lazy"></figure>
+          </div>
+        </div>
+        <p class="is-size-7" style="color:#555b65;margin:.2rem 0 1.4rem;"><b>Figure 4. SSL pretraining.</b> Left: 15-epoch training losses for BEVContrast, ScaLR and MuseLiDAR on the 600-scene split. Right: point-to-pixel cosine similarity and the region contrastive loss (3.82 → 1.90).</p>
+        <figure class="fig bordered">
+          <img src="static/images/ft_curves.jpg" alt="Validation mIoU during 1 percent and 100 percent fine-tuning" loading="lazy">
+          <figcaption><b>Figure 5. Fine-tuning curves.</b> Validation mIoU during 1% fine-tuning (MuseLiDAR peaks at epoch 5 with 46.2%, then all runs overfit the 7 scenes) and 100% fine-tuning (MuseLiDAR reaches 75.7% at epoch 20).</figcaption>
+        </figure>
+
+        <!-- ---- PCA ---- -->
+        <h3 class="title is-5" style="margin-top:2.4rem;">What the backbone learns without labels</h3>
+        <div class="content has-text-justified">
+          <p>
+            Top-3 PCA projections of backbone features on a validation scan. Before pretraining the colors simply follow raw XYZ position (top-3 variance 90.8%, dominated by low-rank geometry).
+            After 15 epochs of MuseLiDAR distillation with <b>zero 3D labels</b>, the top-3 variance spreads to 41.8% across 256 channels, and vehicles, road and foliage fall into separate groups.
+          </p>
+        </div>
+        <div class="compare" id="cmp-pca" style="max-width:560px;">
+          <img class="cmp-base" src="static/images/pca_after.jpg" alt="PCA features after MuseLiDAR pretraining" width="782" height="764">
+          <div class="cmp-top"><img src="static/images/pca_before.jpg" alt="PCA features before pretraining" width="782" height="764"></div>
+          <input type="range" min="0" max="100" step="0.1" value="50" aria-label="Compare features before and after pretraining">
+          <div class="cmp-handle"></div>
+          <span class="tag l">Before SSL</span><span class="tag r">After 15 ep MuseLiDAR</span>
+        </div>
+
+        <!-- ---- per class ---- -->
+        <h3 class="title is-5" style="margin-top:2.4rem;">Per-class behaviour</h3>
+        <div class="content has-text-justified">
+          <p>
+            Under the frozen linear probe, MuseLiDAR improves most on small foreground objects whose silhouettes SLIC blurs:
+            pedestrians (+8.1, 64.3 → 72.4), traffic cones (+8.5, 43.9 → 52.4), bicycles (+6.4, 17.2 → 23.6) and cars (+4.8, 82.0 → 86.8).
+            These categories align directly with the 13 SAM&nbsp;3 prompts, so sharper semantic boundaries likely contribute alongside bleed filtering.
+            At 1% fine-tuning the picture is mixed: gains on motorcycle (9.8 → 24.2) and cone (36.2 → 39.6), but MuseLiDAR trails ScaLR on truck (37.2 vs. 51.4) and bicycle (0.3 vs. 3.6).
+          </p>
+        </div>
+        <div class="tabs-lite" data-tabgroup="pc">
+          <button class="on" data-id="lp">Linear probe</button>
+          <button data-id="ft1">1% fine-tuning</button>
+        </div>
+        <figure class="fig bordered" data-tabpanel="pc" data-id="lp" style="margin-top:0;"><img src="static/images/perclass_lp.jpg" alt="Per-class IoU under linear probing" loading="lazy" style="max-width:620px;"></figure>
+        <figure class="fig bordered" data-tabpanel="pc" data-id="ft1" style="margin-top:0;" hidden><img src="static/images/perclass_1pct.jpg" alt="Per-class IoU at 1 percent fine-tuning" loading="lazy" style="max-width:620px;"></figure>
+        <p class="is-size-7 has-text-centered" style="color:#6a707a;margin-top:-.8rem;margin-bottom:1.4rem;"><b>Figure 6.</b> Per-class validation IoU (%) on WaffleIron-48-256.</p>
+
+        <div class="tabs-lite" data-tabgroup="pt">
+          <button class="on" data-id="lp">Linear probe</button>
+          <button data-id="ft1">1% FT</button>
+          <button data-id="ft100">100% FT</button>
+        </div>
+        <div class="table-scroll">
+          <table class="paper-table" data-tabpanel="pt" data-id="lp">
+            <caption><b>Table 2.</b> Selected per-class IoU (%), frozen linear probe. Bold marks the best score.</caption>
+            <thead><tr><th>Method</th><th>Ped.</th><th>Cone</th><th>Moto.</th><th>Bike</th><th>Barr.</th><th>Truck</th><th>Car</th><th>Road</th></tr></thead>
+            <tbody>
+              <tr><td>Random init</td><td>0.3</td><td>0.0</td><td>0.0</td><td>0.0</td><td>2.1</td><td>1.6</td><td>25.6</td><td>64.9</td></tr>
+              <tr><td>BEVContrast</td><td>14.0</td><td>18.8</td><td>6.4</td><td>2.1</td><td>29.0</td><td>20.5</td><td>54.1</td><td>86.4</td></tr>
+              <tr><td>ScaLR (DINOv2)</td><td>64.3</td><td>43.9</td><td>62.7</td><td>17.2</td><td class="best">68.7</td><td>64.1</td><td>82.0</td><td>91.4</td></tr>
+              <tr class="ours"><td><b>MuseLiDAR</b></td><td class="best">72.4</td><td class="best">52.4</td><td class="best">65.4</td><td class="best">23.6</td><td class="best">68.7</td><td class="best">64.2</td><td class="best">86.8</td><td class="best">91.9</td></tr>
+            </tbody>
+          </table>
+          <table class="paper-table" data-tabpanel="pt" data-id="ft1" hidden>
+            <caption><b>Table 2.</b> Selected per-class IoU (%), 1% fine-tuning (7 scenes). Barrier is 0.0 for every model.</caption>
+            <thead><tr><th>Method</th><th>Ped.</th><th>Cone</th><th>Moto.</th><th>Bike</th><th>Barr.</th><th>Truck</th><th>Car</th><th>Road</th></tr></thead>
+            <tbody>
+              <tr><td>Random init</td><td>38.8</td><td>5.3</td><td>4.1</td><td>0.2</td><td>0.0</td><td>30.8</td><td>59.2</td><td>85.6</td></tr>
+              <tr><td>BEVContrast</td><td>32.7</td><td>13.8</td><td>10.8</td><td>0.1</td><td>0.0</td><td>26.6</td><td>61.8</td><td>86.5</td></tr>
+              <tr><td>ScaLR (DINOv2)</td><td class="best">60.3</td><td>36.2</td><td>9.8</td><td class="best">3.6</td><td>0.0</td><td class="best">51.4</td><td>74.6</td><td class="best">91.7</td></tr>
+              <tr class="ours"><td><b>MuseLiDAR</b></td><td>58.6</td><td class="best">39.6</td><td class="best">24.2</td><td>0.3</td><td>0.0</td><td>37.2</td><td class="best">76.5</td><td>91.0</td></tr>
+            </tbody>
+          </table>
+          <table class="paper-table" data-tabpanel="pt" data-id="ft100" hidden>
+            <caption><b>Table 2.</b> Selected per-class IoU (%), 100% fine-tuning (700 scenes).</caption>
+            <thead><tr><th>Method</th><th>Ped.</th><th>Cone</th><th>Moto.</th><th>Bike</th><th>Barr.</th><th>Truck</th><th>Car</th><th>Road</th></tr></thead>
+            <tbody>
+              <tr><td>Random init</td><td>79.0</td><td>61.4</td><td>74.6</td><td class="best">37.1</td><td>77.2</td><td>79.7</td><td>91.4</td><td>96.2</td></tr>
+              <tr><td>BEVContrast</td><td>79.5</td><td>61.8</td><td>78.0</td><td>36.5</td><td>76.7</td><td>80.6</td><td>92.1</td><td>96.1</td></tr>
+              <tr><td>ScaLR (DINOv2)</td><td class="best">80.1</td><td>63.6</td><td>79.2</td><td>33.8</td><td>77.3</td><td>77.1</td><td>89.8</td><td class="best">96.6</td></tr>
+              <tr class="ours"><td><b>MuseLiDAR</b></td><td class="best">80.1</td><td class="best">65.0</td><td class="best">80.3</td><td>34.8</td><td class="best">77.8</td><td class="best">83.6</td><td class="best">93.9</td><td class="best">96.6</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ---- qualitative BEV ---- -->
+        <h3 class="title is-5" style="margin-top:2.4rem;">LiDAR-only predictions at 100% labels</h3>
+        <div class="content has-text-justified">
+          <p>
+            With LiDAR alone, the 100% fine-tuned MuseLiDAR model keeps road corridors and vehicles clean against ground truth (validation scan, N&nbsp;=&nbsp;25,463 points).
+            Recall is above 90% on driveable surface (98%), car (96%), bus (94%) and truck (92%). Compared with ScaLR 100%, bicycle recall rises 48% → 54%,
+            construction vehicle 55% → 57%, traffic cone 74% → 76% and bus 89% → 94%.
+          </p>
+        </div>
+        <div class="compare" id="cmp-bev" style="max-width:560px;">
+          <img class="cmp-base" src="static/images/bev_pred.jpg" alt="MuseLiDAR prediction" width="960" height="946">
+          <div class="cmp-top"><img src="static/images/bev_gt.jpg" alt="Ground truth" width="960" height="946"></div>
+          <input type="range" min="0" max="100" step="0.1" value="50" aria-label="Compare ground truth with prediction">
+          <div class="cmp-handle"></div>
+          <span class="tag l">Ground truth</span><span class="tag r">MuseLiDAR prediction</span>
+        </div>
+        <figure class="fig bordered">
+          <img src="static/images/confusion.jpg" alt="Normalized 16-class confusion matrix" loading="lazy" style="max-width:640px;">
+          <figcaption><b>Figure 7. Confusion matrix (recall %)</b> for MuseLiDAR 100% fine-tuning on nuScenes val. The main residual errors are bicycle → manmade (18%) and construction vehicle → truck (17%);
+            background manmade false positives keep bicycle IoU near 35%.</figcaption>
+        </figure>
+
+        <!-- ---- Track A ---- -->
+        <h3 class="title is-5" style="margin-top:2.4rem;">Released sparse-convolution checkpoints (Track A)</h3>
+        <div class="content has-text-justified">
+          <p>
+            On SR-UNet, SLidR improves 1% fine-tuning from 27.44% to 37.85% (+10.41) and frozen linear probing from 8.24% to 37.94% (+29.70).
+            On MinkUNet34, 3D-only BEVContrast gains +3.74 at 1% and +0.31 at 100%. Because the two tracks use different voxel libraries, optimizers and probe protocols,
+            we compare gains within each recipe and rely on WaffleIron for controlled comparisons.
+          </p>
+        </div>
+        <div class="table-scroll">
+          <table class="paper-table">
+            <caption><b>Table 3.</b> Track A on nuScenes val (6,019 scans), mIoU / fwIoU (%). *MinkUNet34 LP used 10% labels (20 epochs); SR-UNet LP used 100% labels (5 epochs).</caption>
+            <thead><tr><th>Backbone</th><th>Method</th><th>Linear probe</th><th>1% FT</th><th>10% FT</th><th>100% FT</th></tr></thead>
+            <tbody>
+              <tr><td>SR-UNet (37.8M)</td><td>Random init</td><td>8.24 / 34.16</td><td>27.44 / 65.69</td><td>55.96 / 81.87</td><td>72.83 / 86.83</td></tr>
+              <tr class="ours"><td>SR-UNet (37.8M)</td><td>SLidR (ckpt)</td><td class="best">37.94 / 68.18</td><td class="best">37.85 / 73.17</td><td class="best">58.72 / 83.24</td><td class="best">74.33 / 87.35</td></tr>
+              <tr class="gainrow"><td colspan="2">Gain vs. random (pts)</td><td>+29.70</td><td>+10.41</td><td>+2.76</td><td>+1.50</td></tr>
+              <tr><td>MinkUNet34</td><td>Random init</td><td>4.43* / 19.63</td><td>33.88 / 70.68</td><td>58.42 / 82.05</td><td>70.57 / 86.91</td></tr>
+              <tr class="ours"><td>MinkUNet34</td><td>BEVContrast (ckpt)</td><td class="best">16.75* / 53.78</td><td class="best">37.62 / 72.90</td><td class="best">59.34 / 82.22</td><td class="best">70.88 / 86.96</td></tr>
+              <tr class="gainrow"><td colspan="2">Gain vs. random (pts)</td><td>+12.32*</td><td>+3.74</td><td>+0.92</td><td>+0.31</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figure class="fig bordered">
+          <img src="static/images/trackA.jpg" alt="Track A gains within each backbone" loading="lazy">
+          <figcaption><b>Figure 8. Track A gains.</b> SLidR over random init on SR-UNet and BEVContrast over random init on MinkUNet34 at 1%, 10% and 100% labels.
+            Our 1% and 10% MinkUNet34 numbers (37.62%, 59.34%) sit near the official BEVContrast figures (37.9%, 59.0%).</figcaption>
+        </figure>
+
+        <div class="content has-text-justified">
+          <p>
+            <b>Directional consistency.</b> Across sparse-voxel (Track A) and point–BEV (Track B) networks, 2D-to-3D distillation gives substantially stronger linear probing and low-label accuracy than random initialization or 3D-only SSL.
+            We keep cross-backbone comparisons qualitative, since the optimizers, schedules and representations differ.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= LIMITATIONS ================= -->
+<section class="section" id="limitations" style="padding-top:0;">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">Limitations and next controls</h2>
+        <div class="content has-text-justified">
+          <p>All planned nuScenes experiments are complete. SemanticKITTI and Waymo evaluation remains outside our timeline. When reading the finer differences between distillation variants, four caveats apply:</p>
+          <ol class="caveat-list">
+            <li><b>Bundled modifications and weak taxonomy alignment.</b> MuseLiDAR adds trust weighting (<i>w</i><sub>min</sub>&nbsp;=&nbsp;0) and region InfoNCE at once, and prompts SAM&nbsp;3 with the 13 nuScenes concepts.
+              Part of its +1.86-point probe edge likely reflects category-aligned masks rather than bleed filtering alone. Single-factor ablations (generic SAM prompts, <i>w</i><sub>min</sub>&nbsp;&gt;&nbsp;0, SAM-only border weighting, region loss) are the natural next step.</li>
+            <li><b>Single seed, checkpoint selection and a 20-epoch 100% schedule.</b> Controlled runs use seed 42. The cross-modal gap to random init and 3D-only SSL (+50.6 to +52.5 probe points, +15.4 to +16.2 at 1%) far exceeds run-to-run noise, but MuseLiDAR vs. ScaLR at 1% and 10% (about +0.8) sits near it. 100% results reflect 20-epoch convergence speed, not a supervised ceiling.</li>
+            <li><b>LayerNorm difference.</b> Random init and BEVContrast use <code>layer_norm=False</code>, while ScaLR and MuseLiDAR enable it for cosine-distillation stability. A random-init + LayerNorm control would separate normalization from 2D feature transfer.</li>
+            <li><b>Hardware and probe protocol.</b> BEVContrast and ScaLR pretrained on 4× RTX 2080 Ti, MuseLiDAR on 4× RTX 3080 under matched batch size, precision and schedule. In Track A, MinkUNet34's linear probe used 10% labels rather than 100%.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CONCLUSION ================= -->
+<section class="section" style="padding-top:0;">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">Conclusion</h2>
+        <div class="content has-text-justified">
+          <p>
+            Transferring representations from frozen 2D vision encoders equips a LiDAR-only network with semantic priors that random initialization and 3D-only contrastive learning do not acquire alone.
+            On a controlled WaffleIron-48-256 benchmark, frozen linear probing rises from 11.94% (random) and 30.30% (BEVContrast) to 62.54% (ScaLR), and 1% fine-tuning climbs from 30.00% to 45.36%,
+            with the same directional behavior on SR-UNet and MinkUNet34. Layering offline SAM&nbsp;3 masks, frustum confidence weighting and region InfoNCE (MuseLiDAR) lifts linear probing to 64.40%
+            (+8.1 points on pedestrians, +8.5 on cones) and reaches 75.71% under a matched 20-epoch 100% budget. Single-factor ablations on prompts and boundary weighting are the clear follow-up.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" style="padding-top:0;">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">References</h2>
+          <ol style="margin-left:1.4rem;">
+            <li>H. Caesar et al., “nuScenes: A multimodal dataset for autonomous driving,” CVPR 2020.</li>
+            <li>C. Sautier et al., “Image-to-LiDAR self-supervised distillation for autonomous driving data,” CVPR 2022.</li>
+            <li>G. Puy et al., “Three pillars improving vision foundation model distillation for LiDAR,” CVPR 2024.</li>
+            <li>C. Sautier, G. Puy, A. Boulch, R. Marlet, V. Lepetit, “BEVContrast: Self-supervision in bird's eye view for LiDAR perception,” 3DV 2024.</li>
+            <li>A. Boulch et al., “ALSO: Automotive Lidar Self-supervision by Occupancy estimation,” CVPR 2023.</li>
+            <li>G. Puy, A. Boulch, R. Marlet, “Using a waffle iron for automotive point cloud semantic segmentation,” ICCV 2023.</li>
+            <li>M. Oquab et al., “DINOv2: Learning robust visual features without supervision,” TMLR 2024.</li>
+            <li>N. Carion, L. Gustafson, C. Feichtenhofer et al., “SAM 3: Segment Anything with Concepts,” arXiv:2511.16719, 2025.</li>
+            <li>R. Achanta et al., “SLIC superpixels compared to state-of-the-art superpixel methods,” TPAMI 2012.</li>
+            <li>M. Berman, A. Rannen Triki, M. B. Blaschko, “The Lovász-Softmax loss,” CVPR 2018.</li>
+            <li>C. Choy, J. Gwak, S. Savarese, “4D spatio-temporal ConvNets: Minkowski convolutional neural networks,” CVPR 2019.</li>
+            <li>H. Tang et al., “TorchSparse: Efficient point cloud inference engine,” MLSys 2022.</li>
+            <li>J. Behley et al., “SemanticKITTI: A dataset for semantic scene understanding of LiDAR sequences,” ICCV 2019.</li>
+            <li>P. Sun et al., “Scalability in perception for autonomous driving: Waymo Open Dataset,” CVPR 2020.</li>
+          </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= BIBTEX ================= -->
+<section class="section" id="BibTeX" style="padding-top:0;">
+  <div class="container is-max-desktop content">
+    <h2 class="title">BibTeX</h2>
+    <pre class="bibtex"><button class="button is-small copy-btn" id="copy-bib" type="button">Copy</button><code id="bibtex-code">@techreport{museLiDAR,
+  title       = {Label-Efficient 3D LiDAR Semantic Segmentation via 2D-to-3D Cross-Modal Distillation},
+  author      = {G S Shashi Samanvith Reddy and Naalla Venkateshwarlu and Rahul Singhal},
+  institution = {International Institute of Information Technology, Hyderabad},
+  year        = {2026},
+  month       = {December},
+  url         = {https://github.com/Shashi1024/MuseLiDAR}
+}</code></pre>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="content has-text-centered">
+      <a class="icon-link" href="static/files/MuseLiDAR_report.pdf" title="Report"><i class="fas fa-file-pdf"></i></a>
+      <a class="icon-link" href="https://github.com/Shashi1024/MuseLiDAR" class="external-link" title="Code"><i class="fab fa-github"></i></a>
+    </div>
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content has-text-centered is-size-7">
+          <p>
+            This website is licensed under a
+            <a rel="license" href="http://creativecommons.org/licenses/by-sa/4.0/">Creative Commons Attribution-ShareAlike 4.0 International License</a>.
+            The page template is borrowed from <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a>; please link back to it if you reuse this page.
+            Figures are from the MuseLiDAR project report and slides. Dataset: <a href="https://www.nuscenes.org/">nuScenes</a>.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
 </html>
