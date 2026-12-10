@@ -29,6 +29,7 @@
   </script>
   <script defer src="./static/js/tex-svg.js"></script>
   <script defer src="./static/js/index.js"></script>
+  <script defer src="./static/js/comparison.js"></script>
 </head>
 <body>
 
@@ -45,6 +46,7 @@
       </a>
       <a class="navbar-item" href="#method">Method</a>
       <a class="navbar-item" href="#results">Results</a>
+      <a class="navbar-item" href="#comparison">Comparison</a>
       <a class="navbar-item" href="#limitations">Limitations</a>
       <a class="navbar-item" href="#BibTeX">BibTeX</a>
       <div class="navbar-item has-dropdown is-hoverable">
@@ -643,6 +645,149 @@
             <b>Directional consistency.</b> Across sparse-voxel (Track A) and point–BEV (Track B) networks, 2D-to-3D distillation gives substantially stronger linear probing and low-label accuracy than random initialization or 3D-only SSL.
             We keep cross-backbone comparisons qualitative, since the optimizers, schedules and representations differ.
           </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= COMPARISON WITH OTHER METHODS ================= -->
+<section class="section" id="comparison" style="padding-top:0;">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3 has-text-centered">Comparison with other methods</h2>
+        <div class="content has-text-justified">
+          <p>
+            We compare MuseLiDAR with random initialization, the 3D-only <b>BEVContrast</b> [<a href="#refs">4</a>], and the DINOv2-distilled <b>ScaLR</b> [<a href="#refs">3</a>] under one protocol
+            (same WaffleIron-48-256 backbone, splits, batch size and fine-tuning schedules). SLidR [<a href="#refs">2</a>] appears through its released SR-UNet checkpoint in Track&nbsp;A.
+            All numbers use the official 6,019-scan validation set.
+          </p>
+        </div>
+
+        <h3 class="title is-5">What differs between the methods</h3>
+        <div class="table-scroll">
+          <table class="paper-table">
+            <caption><b>Table 4.</b> The methods side by side. Pretraining times are wall-clock for 15 epochs on 600 scenes and were measured on different GPUs, so treat them as indicative.</caption>
+            <thead><tr><th>Method</th><th>Pretraining signal</th><th>2D teacher</th><th>Image regions</th><th>Point weights</th><th>LayerNorm</th></tr></thead>
+            <tbody>
+              <tr><td>Random init</td><td>none</td><td>–</td><td>–</td><td>–</td><td>off</td></tr>
+              <tr><td>BEVContrast [4]</td><td>BEV pillar InfoNCE across augmented views</td><td>none (3D-only)</td><td>–</td><td>–</td><td>off</td></tr>
+              <tr><td>SLidR [2]</td><td>InfoNCE, pooled 3D superpoints vs. 2D superpixels</td><td>MoCo-v2 ResNet-50</td><td>SLIC superpixels</td><td>–</td><td>–</td></tr>
+              <tr><td>ScaLR [3]</td><td>point-to-pixel cosine alignment</td><td>DINOv2 ViT-B/14</td><td>none (per point)</td><td>none</td><td>on</td></tr>
+              <tr class="ours"><td><b>MuseLiDAR</b></td><td>weighted point cosine + region InfoNCE (τ&nbsp;=&nbsp;0.07, λ&nbsp;=&nbsp;0.1)</td><td>DINOv2 ViT-B/14</td><td>SAM&nbsp;3 (13 prompts) + SLIC fill</td><td>depth × edge trust</td><td>on</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="title is-5" style="margin-top:2.4rem;">Head-to-head across label budgets</h3>
+        <div class="content has-text-justified">
+          <p>
+            The ordering is the same at every budget: the two DINOv2-distilled models are far ahead under a frozen backbone and at 1% labels,
+            the gap narrows at 10%, and at 100% all four land within 1.8 mIoU points. Dashed lines in the right panel add the Track&nbsp;A checkpoints for reference
+            (different backbones and optimizers, so only the trends are comparable).
+          </p>
+        </div>
+        <figure class="fig bordered">
+          <img src="static/images/cmp_overall.jpg" alt="Grouped bars and label-efficiency curve for four methods" loading="lazy">
+          <figcaption><b>Figure 9. Overall benchmark.</b> Left: validation mIoU for random init, BEVContrast, ScaLR and MuseLiDAR on WaffleIron-48-256. Right: label-efficiency curves with Track&nbsp;A references.</figcaption>
+        </figure>
+        <figure class="fig bordered">
+          <img src="static/images/cmp_arch.jpg" alt="Sparse-convolution and WaffleIron results side by side with gain over scratch" loading="lazy">
+          <figcaption><b>Figure 10. Across architectures.</b> Left: linear probe and 1% fine-tuning for every method on SR-UNet, MinkUNet34 and WaffleIron-48-256. Right: gain over each backbone's own random initialization.
+            The distilled models gain most in the frozen and 1% settings on every backbone.</figcaption>
+        </figure>
+
+        <div class="vid-grid">
+          <figure class="fig"><video muted loop playsinline preload="none" data-src="static/videos/gif6_animated_benchmark_bars.mp4"></video>
+            <figcaption><b>Benchmark bars</b> building up regime by regime.</figcaption></figure>
+          <figure class="fig"><video muted loop playsinline preload="none" data-src="static/videos/gif5_regime_progression_4methods.mp4"></video>
+            <figcaption><b>Regime progression</b> from linear probe to 100% labels.</figcaption></figure>
+        </div>
+
+        <h3 class="title is-5" style="margin-top:2.4rem;">All 16 classes, all methods</h3>
+        <div class="content has-text-justified">
+          <p>
+            The report's Table&nbsp;2 shows eight selected classes. Here is every class, with darker green meaning higher IoU and the last column showing MuseLiDAR minus ScaLR.
+          </p>
+        </div>
+        <div class="tabs-lite" id="heat-tabs">
+          <button class="on" data-regime="linprob">Linear probe</button>
+          <button data-regime="1pct">1% FT</button>
+          <button data-regime="10pct">10% FT</button>
+          <button data-regime="100pct">100% FT</button>
+        </div>
+        <div class="table-scroll">
+          <table class="paper-table heat" id="heat-table">
+            <caption id="heat-caption"></caption>
+            <thead><tr><th>Class</th><th>Random init</th><th>BEVContrast</th><th>ScaLR</th><th>MuseLiDAR</th><th>MuseLiDAR − ScaLR</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="is-size-7" id="heat-summary" style="color:#555b65;margin-top:.5rem;"></p>
+
+        <figure class="fig bordered">
+          <img src="static/images/cmp_groups.jpg" alt="Mean IoU for small agents, vehicles, and road and static classes" loading="lazy">
+          <figcaption><b>Figure 11. Semantic groups.</b> Mean IoU over small agents (pedestrian, bicycle, motorcycle, cone), vehicles, and road &amp; static classes. The largest spread between methods is on small agents under a frozen backbone.</figcaption>
+        </figure>
+
+        <h3 class="title is-5" style="margin-top:2.4rem;">Where the errors move</h3>
+        <div class="tabs-lite" data-tabgroup="confq">
+          <button class="on" data-id="lp">Linear probe</button>
+          <button data-id="100">100% FT</button>
+          <button data-id="delta">MuseLiDAR − ScaLR</button>
+        </div>
+        <figure class="fig bordered" data-tabpanel="confq" data-id="lp" style="margin-top:0;"><img src="static/images/cmp_conf_lp.jpg" alt="Confusion matrices at linear probe for four methods" loading="lazy"></figure>
+        <figure class="fig bordered" data-tabpanel="confq" data-id="100" style="margin-top:0;" hidden><img src="static/images/cmp_conf_100.jpg" alt="Confusion matrices at 100 percent fine-tuning for four methods" loading="lazy"></figure>
+        <figure class="fig bordered" data-tabpanel="confq" data-id="delta" style="margin-top:0;" hidden><img src="static/images/cmp_conf_delta.jpg" alt="Confusion matrix difference MuseLiDAR minus ScaLR" loading="lazy" style="max-width:760px;"></figure>
+        <p class="is-size-7 has-text-centered" style="color:#555b65;margin-top:-.8rem;"><b>Figure 12.</b> Row-normalized confusion matrices (recall %) for the four methods, and the recall difference between MuseLiDAR and ScaLR.</p>
+
+        <h3 class="title is-5" style="margin-top:2.4rem;">Qualitative comparison on held-out scenes</h3>
+        <div class="callout warn">
+          <b>How to read the qualitative panels.</b> They show single frames from held-out validation scenes (scene-0103 and scene-0916). The per-frame mIoU printed on them is for that one frame,
+          not the 6,019-scan benchmark above, and a single frame can favor any method. Use them to see <i>what kind</i> of errors differ, not to rank the methods.
+        </div>
+        <div class="tabs-lite" data-tabgroup="bevq">
+          <button class="on" data-id="lp">Linear probe</button>
+          <button data-id="1a">1% FT · scene-0103</button>
+          <button data-id="1b">1% FT · scene-0916</button>
+          <button data-id="100">100% FT</button>
+        </div>
+        <figure class="fig bordered" data-tabpanel="bevq" data-id="lp" style="margin-top:0;"><img src="static/images/cmp_bev_lp.jpg" alt="Cameras and BEV predictions of five panels at linear probe" loading="lazy"></figure>
+        <figure class="fig bordered" data-tabpanel="bevq" data-id="1a" style="margin-top:0;" hidden><img src="static/images/cmp_bev_1pct.jpg" alt="Cameras and BEV predictions at 1 percent fine-tuning, scene 0103" loading="lazy"></figure>
+        <figure class="fig bordered" data-tabpanel="bevq" data-id="1b" style="margin-top:0;" hidden><img src="static/images/cmp_bev_1pct_b.jpg" alt="Cameras and BEV predictions at 1 percent fine-tuning, scene 0916" loading="lazy"></figure>
+        <figure class="fig bordered" data-tabpanel="bevq" data-id="100" style="margin-top:0;" hidden><img src="static/images/cmp_bev_100.jpg" alt="Cameras and BEV predictions at 100 percent fine-tuning" loading="lazy"></figure>
+        <p class="is-size-7 has-text-centered" style="color:#555b65;margin-top:-.8rem;"><b>Figure 13.</b> Synchronized cameras with BEV predictions: ground truth, random init, BEVContrast, ScaLR and MuseLiDAR.</p>
+
+        <figure class="fig bordered">
+          <img src="static/images/cmp_error.jpg" alt="Point-wise correct and error maps for four methods" loading="lazy">
+          <figcaption><b>Figure 14. Error maps.</b> Correctly classified points in teal, errors in red, for linear probe (top) and 1% fine-tuning (bottom) on the same frame.</figcaption>
+        </figure>
+
+        <div class="tabs-lite" data-tabgroup="camq">
+          <button class="on" data-id="a">scene-0103</button>
+          <button data-id="b">scene-0916</button>
+        </div>
+        <figure class="fig bordered" data-tabpanel="camq" data-id="a" style="margin-top:0;"><img src="static/images/cmp_cam_a.jpg" alt="Front camera view with projected LiDAR predictions, scene 0103" loading="lazy" style="max-width:760px;"></figure>
+        <figure class="fig bordered" data-tabpanel="camq" data-id="b" style="margin-top:0;" hidden><img src="static/images/cmp_cam_b.jpg" alt="Front camera view with projected LiDAR predictions, scene 0916" loading="lazy" style="max-width:760px;"></figure>
+        <p class="is-size-7 has-text-centered" style="color:#555b65;margin-top:-.8rem;"><b>Figure 15.</b> LiDAR predictions projected onto the front camera for 1% fine-tuning (ground truth, BEVContrast, ScaLR, MuseLiDAR).</p>
+
+        <figure class="fig bordered">
+          <img src="static/images/cmp_pca4.jpg" alt="Top-3 PCA of backbone features for four methods" loading="lazy">
+          <figcaption><b>Figure 16. Unsupervised features.</b> Top-3 PCA of backbone features (no labels) for random init, BEVContrast, ScaLR and MuseLiDAR on one scan (scene-0103). Random init is dominated by geometry (top-3 variance 90.6%);
+            the distilled models spread variance across more channels. The variance values here are for this scan and differ from Figure&nbsp;4's scan.</figcaption>
+        </figure>
+
+        <p class="is-size-6" style="margin-top:1.6rem;"><b>Animated sweeps.</b> Looping drives through the held-out scenes. Each plays while it is on screen.</p>
+        <div class="vid-grid">
+          <figure class="fig"><video muted loop playsinline preload="none" data-src="static/videos/gif2_scene_sweep_lp_all_methods.mp4"></video>
+            <figcaption><b>Frozen linear probe.</b> Cameras, all four methods in BEV, live frame mIoU.</figcaption></figure>
+          <figure class="fig"><video muted loop playsinline preload="none" data-src="static/videos/gif1_scene_sweep_1pct_all_methods.mp4"></video>
+            <figcaption><b>1% fine-tuning.</b> Same sweep after fine-tuning on 283 scans.</figcaption></figure>
+          <figure class="fig"><video muted loop playsinline preload="none" data-src="static/videos/gif3_camera_overlay_sweep_4methods.mp4"></video>
+            <figcaption><b>Camera overlay.</b> Predictions projected onto the front camera.</figcaption></figure>
+          <figure class="fig"><video muted loop playsinline preload="none" data-src="static/videos/gif4_3d_turntable_orbit_4methods.mp4"></video>
+            <figcaption><b>3D orbit.</b> A 360° view of the point cloud for each method.</figcaption></figure>
         </div>
       </div>
     </div>

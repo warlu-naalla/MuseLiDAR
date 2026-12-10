@@ -113,3 +113,15 @@ html { scroll-behavior: smooth; }
 
 [hidden] { display: none !important; }
 @media (max-width: 600px) { .publication-title.title.is-1 { font-size: 1.85rem; } .teaser .subtitle { font-size: 1.05rem; } }
+
+/* ---------- comparison section ---------- */
+.vid-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin: 1.2rem 0; }
+.vid-grid figure.fig { margin: 0; }
+.vid-grid video { width: 100%; display: block; border-radius: 8px; background: #10161f; }
+.vid-grid figcaption { font-size: .82rem; }
+@media (max-width: 700px) { .vid-grid { grid-template-columns: 1fr; } }
+.paper-table.heat td { font-variant-numeric: tabular-nums; }
+.paper-table.heat td.up { color: #0e7a52; font-weight: 600; }
+.paper-table.heat td.down { color: #c0392b; font-weight: 600; }
+.paper-table.heat tr.meanrow td { border-top: 1.5px solid #363636; background: #fff; }
+.paper-table td.best { font-weight: 700; }
